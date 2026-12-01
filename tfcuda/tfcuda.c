@@ -33,6 +33,7 @@ static __thread char t_err[512];
 
 static int g_ev_lazy = -1;
 static int g_graph_resident;
+static int g_dtod_compute;
 static CUresult refuse(const char *what, const char *fmt, ...) {
   char why[384]; va_list ap; va_start(ap, fmt); vsnprintf(why, sizeof why, fmt, ap); va_end(ap);
   snprintf(t_err, sizeof t_err, "%s: %s", what, why);
@@ -97,7 +98,11 @@ EXPORT CUresult cuInit(unsigned flags) {
     if (tinynv_module_load(g_dev, copy1d_cubin, copy1d_cubin_len, &m) != TINYNV_OK || tinynv_get_kernel(m, "tinycudart_copy1d", &k) != TINYNV_OK ||
         tinynv_set_download_kernel(g_dev, k, 256, 16) != TINYNV_OK)
       fprintf(stderr, "[tfcuda] the copy kernel was not registered (%s): copies stay on the copy engine\n", tinynv_last_error());
-    else fprintf(stderr, "[tfcuda] copy kernel registered: device-to-device copies ride the compute queue\n");
+    else {
+      const char *dvc = getenv("TINYNV_DTOD_VIA_COMPUTE");
+      g_dtod_compute = !dvc || !*dvc || *dvc != '0';
+      fprintf(stderr, "[tfcuda] copy kernel registered: device-to-device copies ride the compute queue\n");
+    }
   }
   // And macuda's keep-alive kernel (libtinycudart/keepalive.cu): under TINYNV_KEEPALIVE=1 the driver launches it after
   // a synchronisation so the compute engine stays scheduled while the host prepares the next token. Registration
@@ -428,6 +433,7 @@ EXPORT CUresult cuLaunchKernelEx(const LaunchConfig *c, void *fv, void **params,
 enum { N_KERNEL, N_DTOD, N_HTOD, N_MEMSET, N_EVENT, N_WAIT };
 _Static_assert(sizeof(KNP) == 72 && __builtin_offsetof(KNP, params) == 40, "CUDA_KERNEL_NODE_PARAMS_v2 layout");
 typedef struct Node { int type; Func *f; unsigned g[3], b[3], shared; unsigned char *vals; void **ptrs; size_t vals_len;
+                      unsigned char *blob; size_t blob_len;
                       CUdeviceptr dst, src; const void *host; size_t n; int fill; void *event;
                       struct Node **deps; size_t ndeps; struct Node *origin; unsigned cl[3]; } Node;
 struct Graph { Node **nodes; size_t n, cap; tinynv_stream_t capturing; };
@@ -444,49 +450,60 @@ static Graph *capture_of(void *s) {
   return g;
 }
 static int capturing(void *s) { return g_inited && capture_of(s) != NULL; }
-static void node_free(Node *n) { if (!n) return; free(n->vals); free(n->ptrs); free(n->deps); free(n); }
+static void node_free(Node *n) { if (!n) return; free(n->vals); free(n->ptrs); free(n->blob); free(n->deps); free(n); }
 static CUresult graph_push(Graph *g, Node *n) {
   if (g->n == g->cap) { size_t c = g->cap ? g->cap * 2 : 32; Node **p = realloc(g->nodes, c * sizeof *p); if (!p) return CU_OOM; g->nodes = p; g->cap = c; }
   g->nodes[g->n++] = n; return CU_OK;
 }
-// Copy a kernel node's function, geometry and argument VALUES (CUDA's rule: the values are taken at this call).
+// Copy a kernel node's function, geometry and argument VALUES (CUDA's rule: the values are taken at this call),
+// and pre-marshal the parameter blob once so graph replay does not memset/re-pack 4 KiB per launch.
 static CUresult node_set_kernel(Node *n, const KNP *p) {
   Func *f = p->func; if (!f) return CU_INVALID_HANDLE;
   if (p->extra) return refuse("graph kernel node", "the `extra` argument form");
-  size_t total = 0; for (int i = 0; i < f->ki.num_params; i++) total += (size_t)f->ki.params[i].size;
+  size_t total = 0, blob_len = 0;
+  for (int i = 0; i < f->ki.num_params; i++) {
+    size_t off = (size_t)f->ki.params[i].offset, sz = (size_t)f->ki.params[i].size;
+    if (off + sz > 4096) return CU_INVALID_VALUE;
+    total += sz; if (off + sz > blob_len) blob_len = off + sz;
+  }
   if (f->ki.num_params && !p->params) return CU_INVALID_VALUE;
   unsigned char *vals = malloc(total ? total : 1); void **ptrs = calloc((size_t)f->ki.num_params + 1, sizeof *ptrs);
-  if (!vals || !ptrs) { free(vals); free(ptrs); return CU_OOM; }
+  unsigned char *blob = calloc(blob_len ? blob_len : 1, 1);
+  if (!vals || !ptrs || !blob) { free(vals); free(ptrs); free(blob); return CU_OOM; }
   size_t off = 0;
   for (int i = 0; i < f->ki.num_params; i++) {
-    size_t sz = (size_t)f->ki.params[i].size; if (!p->params[i]) { free(vals); free(ptrs); return CU_INVALID_VALUE; }
+    size_t sz = (size_t)f->ki.params[i].size, boff = (size_t)f->ki.params[i].offset;
+    if (!p->params[i]) { free(vals); free(ptrs); free(blob); return CU_INVALID_VALUE; }
     memcpy(vals + off, p->params[i], sz); ptrs[i] = vals + off; off += sz;
+    memcpy(blob + boff, p->params[i], sz);
   }
-  free(n->vals); free(n->ptrs);
-  n->type = N_KERNEL; n->f = f; n->vals = vals; n->ptrs = ptrs; n->vals_len = total;
+  free(n->vals); free(n->ptrs); free(n->blob);
+  n->type = N_KERNEL; n->f = f; n->vals = vals; n->ptrs = ptrs; n->vals_len = total; n->blob = blob; n->blob_len = blob_len;
   n->g[0] = p->gx; n->g[1] = p->gy; n->g[2] = p->gz; n->b[0] = p->bx; n->b[1] = p->by; n->b[2] = p->bz; n->shared = p->shared;
   return CU_OK;
 }
 static Node *node_clone(const Node *o) {
-  Node *n = calloc(1, sizeof *n); if (!n) return NULL; *n = *o; n->vals = NULL; n->ptrs = NULL; n->deps = NULL; n->ndeps = 0; n->origin = (Node *)o;
+  Node *n = calloc(1, sizeof *n); if (!n) return NULL; *n = *o; n->vals = NULL; n->ptrs = NULL; n->blob = NULL; n->deps = NULL; n->ndeps = 0; n->origin = (Node *)o;
   if (o->type == N_KERNEL) {
     n->vals = malloc(o->vals_len ? o->vals_len : 1); n->ptrs = calloc((size_t)o->f->ki.num_params + 1, sizeof *n->ptrs);
-    if (!n->vals || !n->ptrs) { node_free(n); return NULL; }
+    n->blob = malloc(o->blob_len ? o->blob_len : 1);
+    if (!n->vals || !n->ptrs || !n->blob) { node_free(n); return NULL; }
     memcpy(n->vals, o->vals, o->vals_len);
+    memcpy(n->blob, o->blob, o->blob_len);
     for (int i = 0; i < o->f->ki.num_params; i++) n->ptrs[i] = n->vals + ((unsigned char *)o->ptrs[i] - o->vals);
   }
   return n;
 }
 static CUresult node_run(const Node *n, tinynv_stream_t s) {
   switch (n->type) {
-    case N_KERNEL: { unsigned char blob[4096]; size_t len; CUresult r = marshal(n->f, n->ptrs, blob, sizeof blob, &len); if (r != CU_OK) return r;
+    case N_KERNEL: {
 #ifdef TFCUDA_HAVE_CLUSTER
-                     if (n->cl[0]) return S(n->f->name, tinynv_launch_cluster(s, n->f->k, n->g[0], n->g[1], n->g[2], n->b[0], n->b[1], n->b[2], n->cl[0], n->cl[1], n->cl[2], n->shared, blob, len));
+                     if (n->cl[0]) return S(n->f->name, tinynv_launch_cluster(s, n->f->k, n->g[0], n->g[1], n->g[2], n->b[0], n->b[1], n->b[2], n->cl[0], n->cl[1], n->cl[2], n->shared, n->blob, n->blob_len));
 #else
                      if (n->cl[0]) return refuse("graph kernel node", "cluster dimension: this build's libtinynv has no cluster launch");
 #endif
-                     return S(n->f->name, tinynv_launch(s, n->f->k, n->g[0], n->g[1], n->g[2], n->b[0], n->b[1], n->b[2], n->shared, blob, len)); }
-    case N_DTOD: return S("graph copy", tinynv_memcpy_dtod(s, n->dst, n->src, n->n));
+                     return S(n->f->name, tinynv_launch(s, n->f->k, n->g[0], n->g[1], n->g[2], n->b[0], n->b[1], n->b[2], n->shared, n->blob, n->blob_len)); }
+    case N_DTOD: return n->n ? S("graph copy", tinynv_memcpy_dtod(s, n->dst, n->src, n->n)) : CU_OK;
     case N_HTOD: return S("graph upload", tinynv_memcpy_htod(s, n->dst, n->host, n->n));
     case N_MEMSET: return S("graph fill", tinynv_memset(s, n->dst, n->fill, n->n));
     case N_EVENT: return S("graph event record", tinynv_event_record((tinynv_event_t)n->event, s));
@@ -609,14 +626,33 @@ EXPORT CUresult cuGraphLaunch(void *ev, void *s) {
   if (capturing(s)) return refuse("cuGraphLaunch", "a graph launch inside a stream capture (child graphs)");
   // Resident replay (TFCUDA_GRAPH_RESIDENT=1 together with libtinynv's TINYNV_GRAPH_RESIDENT=1): the first launch
   // records the executable's kernel launches into a chain that lives on the card and runs it once; later launches
-  // on the same stream run that chain as one batch. Only for executables made purely of kernel launches without
-  // clusters; any change to a node drops the recording (exec_drop_resident). Otherwise: replay node by node.
+  // on the same stream run that chain as one batch. Only for executables made of kernel launches without clusters
+  // and, when macuda runs them as kernels on the compute queue, device-to-device copies; any change to a node drops
+  // the recording (exec_drop_resident). Otherwise: replay node by node.
   if (g_graph_resident) {
     if (e->res && e->res_stream == st(s)) return S("cuGraphLaunch (resident)", tinynv_graph_launch(st(s), e->res));
     if (!e->res && !e->res_tried) {
       e->res_tried = 1; int pure = e->n > 0;
-      for (size_t i = 0; i < e->n; i++) if (e->nodes[i]->type != N_KERNEL || e->nodes[i]->cl[0]) pure = 0;
-      if (pure && tinynv_graph_begin(st(s)) == TINYNV_OK) {
+      size_t n_dtod = 0, n_other = 0, n_cluster = 0;
+      for (size_t i = 0; i < e->n; i++) {
+        const Node *nd = e->nodes[i];
+        if (nd->type == N_KERNEL) { if (nd->cl[0]) { pure = 0; n_cluster++; } }
+        else if (nd->type == N_DTOD && g_dtod_compute) { n_dtod++; }
+        else { pure = 0; n_other++; }
+      }
+      if (!pure && g_stats_enabled)
+        fprintf(stderr, "[tfcuda] resident skip: %zu nodes (dtod=%zu, dtod_compute=%d, other=%zu, cluster=%zu)\n", e->n, n_dtod, g_dtod_compute, n_other, n_cluster);
+      // claudemb 1 Dec: a recording that cannot begin (the card's memory is full of earlier recordings) unwinds its
+      // allocation under the device lock, and the driver's release walk is linear: on the 5090 with 16 users that cost
+      // 0.4 s stalls each time TensorFold made a new graph. After the first refusal, stop trying for this process.
+      static int res_refused;
+      if (pure && res_refused) pure = 0;
+      tinynv_status_t bs = pure ? tinynv_graph_begin(st(s)) : TINYNV_OK;
+      if (pure && bs != TINYNV_OK) {
+        res_refused = 1; pure = 0;
+        fprintf(stderr, "[tfcuda] resident recording refused (%s); graphs from now on replay node by node\n", tinynv_last_error());
+      }
+      if (pure) {
         CUresult r = CU_OK; for (size_t i = 0; i < e->n && r == CU_OK; i++) r = node_run(e->nodes[i], st(s));
         tinynv_graph_t g = NULL; tinynv_status_t t = tinynv_graph_end(st(s), &g);   // seals the recording and runs it once
         if (r != CU_OK) { if (g) tinynv_graph_free(st(s), g); return r; }

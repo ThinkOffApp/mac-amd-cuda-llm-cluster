@@ -125,6 +125,58 @@ The drafted replies (16 per round, three rounds, both builds: 48 each) were byte
   nothing. Left out.
 - v3.5's switches off one at a time (`TF_INKLING2_DFLASH2_VCAP=0`, `..._DFLASH2_PRICING_V2=0`, `TF_INKLING2_REPRICE=0`):
   the first makes everything slower; the other two move one-stream speed by 1 to 3% either way.
+- Five more TensorFold switches, all compiled into this build and read on this path, against a baseline of 362.6 to
+  364.2 tok/s (exact, code prompt, DFlash2): `TF_INKLING2_HEAD_BF16X_SHAPE=1` to `4` 361.9 to 364.0,
+  `TF_NVFP4_SPLIT_DOWN=1` 362.1 to 363.4, `TF_NVFP4_DECODE_WARPS=1` 358.2 to 359.7; memory-saving mode
+  `TF_INKLING2_DFLASH2_HOTVOCAB=0` 270.8 to 276.3 against 273.7 to 279.5; 16 streams `TF_INKLING2_DFLASH2_CHANCES_SHARED=1`
+  990.9 to 995.6 against 991.1 to 995.5. Text unchanged in every run. No gain.
+- More streams with the drafter at `--context 2048`: 18 do not fit with a 1.8 GiB reserve (an 880 MiB allocation at
+  start-up was 250 MiB short); 17 fit with a 2.4 GiB reserve and ran 887 to 1,009 tok/s, no faster than 16.
+- Longer launch chains (`TINYNV_CHAIN_DEPTH`): not run; macuda's own sweep found its default of 128 the fastest and
+  1,024 14 to 17% slower.
+- A cost table timed on this card instead of `TF_INKLING2_SHARED_COSTS=0` (a TensorFold change, not in Mia's patches):
+  13 streams at 8K 878.2 to 896.1 tok/s against 860.0 to 864.2 with the setting; 16 streams at 2K 1,001.9 to 1,018.1 against
+  995.1 to 999.4; drafting stays on. Text: at 16 streams all 48 replies matched the server without a drafter, but at 13
+  streams 3 of 65 did not (all three in the same round), so as tried it is not exact. Left out of the recipe.
+
+## Where one stream's time goes
+
+macuda's card-clock profile (`TINYNV_KERNEL_PROFILE=1`, about 1% slower, text unchanged), v3.5 exact, code prompt:
+without the drafter 8.3 ms a token, of which 96.6% is kernels and the gaps between kernels inside a launch chain, and
+3.4% (0.29 ms) the card waiting for the Mac between tokens; with DFlash2 2.8 ms a token, 95% and 5%. The profile
+cannot separate a kernel's own time from the gap before it, so the in-chain gaps are not known. A rough estimate, not a
+bound: the shortest kernels take 1.2 µs an interval, gap included, and if every launch's gap were about that size the
+gaps would be up to about 11% (DFlash2) or 16% (no drafter). About 1,160 kernel
+launches a token without the drafter.
+
+## Tokens recorded on the card (experimental)
+
+`TFCUDA_GRAPH_RESIDENT=1 TINYNV_GRAPH_RESIDENT=1`: macuda records a CUDA graph's launches once, keeps the recording on
+the card and runs it as one batch on every later launch of that graph. With the earlier tfcuda it recorded only one
+small drafter graph: TensorFold's main per-token graph (about 1,150 launches) also holds six device-to-device
+copies, and tfcuda recorded only graphs made of kernel launches. This repository's tfcuda now records those copies
+too, since macuda already runs them as kernels on the same queue, and prepares each graph node's arguments once
+instead of on every launch. With one stream, every graph launch was then recorded or replayed from the card (328 of
+328 with DFlash2, 796 of 796 without).
+
+With 16 streams the first version stalled on some rounds: the card runs out of memory for recordings, and each new
+graph TensorFold made then tried to record, failed, and macuda's clean-up of the failed allocation walked a linked
+list while holding the card's lock, about 0.4 s each time (found with macOS `sample` on the server). tfcuda now stops
+recording after the first refusal and prints why once; graphs already recorded keep running from the card.
+
+| v3.5 | Without | With |
+|---|---|---|
+| one stream, exact, code prompt, DFlash2 | 362.6 to 364.3 | 367.7 to 375.9 |
+| one stream, exact, code prompt, no drafter | 121.2 to 121.5 | 126.3 to 126.7 |
+| one stream, memory-saving, code prompt, DFlash2 | 273.7 to 279.5 | 279.6 to 290.3 |
+| 16 streams, `--context 2048`, memory-saving, DFlash2 | 991.1 to 995.5 | 1,009.1 to 1,024.9 |
+
+All rows were measured within 90 minutes on the same card, not unplugged in between; the one-stream ranges pool the runs of that morning. All texts were byte-identical with and without it. 16 streams: the first two
+rounds run at about 940 tok/s while recordings are made; the "With" range is rounds 3 to 180 of a ten-minute run (median
+1,020.2), which had no errors and all 2,880 replies byte-identical to a server without a drafter, at up to 64.5 °C and
+394 W, no throttling. The same results came from the tfcuda exactly as published here (one stream 367.7 to 375.3, no
+drafter 126.3 to 126.4, 16 streams 1,010.5 to 1,013.1 after the first two rounds). Not tried: other models, other
+context sizes, more than ten minutes.
 
 ## Power
 
@@ -146,3 +198,5 @@ Mia's patches.
 - One card, one Mac, one day. No meter on the power.
 - Several-users runs use 13 fixed prompts; exactness under `TF_INKLING2_SHARED_COSTS=0` was checked on those.
 - The cost-table issue is handled here by a setting, not fixed in TensorFold itself.
+- The recorded tokens are an experimental macuda mode; its slow clean-up after a failed recording is avoided in tfcuda,
+  not fixed in macuda.

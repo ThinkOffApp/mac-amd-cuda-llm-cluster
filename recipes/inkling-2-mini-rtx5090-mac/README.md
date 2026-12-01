@@ -4,7 +4,7 @@ Run Thinking Machines' Inkling 2 Mini on an NVIDIA RTX 5090 in a Thunderbolt 5 d
 macOS, with Mia's speed patches and incoai's DFlash2 draft model. First measured on 27 November 2026; updated on
 1 December 2026 to Mia's v3.5 patches (see [v3.5 on this route](#v35-on-this-route-1-december-2026)).
 
-![Inkling 2 Mini on an RTX 5090 driven from a MacBook: 362 tok/s one stream on a coding prompt, 900 tok/s with 20 streams, 14.2k tok/s prompt reading](images/inkling-5090-mac.jpg)
+![Inkling 2 Mini on an RTX 5090 driven from a MacBook: 370 tok/s one stream on a coding prompt, 1,020 tok/s with 16 users at once, 19.2k tok/s prompt reading](images/inkling-5090-mac.jpg)
 
 ## What runs where
 
@@ -249,6 +249,29 @@ text: all 39 replies in our 13-user test were byte-identical to a server without
 
 - `TENSORFOLD_DEVICE_CHECK=0`: TensorFold's device check looks at the Mac's own GPU, not the card.
 - `TENSORFOLD_MEMORY_RESERVE_GIB=3`: without it the first drafted request ran out of card memory.
+
+### Optional and experimental: tokens recorded on the card
+
+macuda can record the kernel launches of a token once, keep the recording on the card, and run it as one batch for
+every later token, instead of the Mac sending each launch again. macuda leaves this off by default (its notes say "off
+until measured on both decodes and soaked"), and it needs this repository's tfcuda from 1 December 2026 or later. To try
+it, put `TFCUDA_GRAPH_RESIDENT=1 TINYNV_GRAPH_RESIDENT=1` in front of either run line.
+
+Measured on 1 December with v3.5, all rows within 90 minutes on the same card; the text was byte-identical with and without it, and with
+and without the drafter:
+
+| | Without | With |
+|---|---|---|
+| one stream, exact, code prompt, DFlash2 | 362.6 to 364.3 | 367.7 to 375.9 |
+| one stream, exact, code prompt, no drafter | 121.2 to 121.5 | 126.3 to 126.7 |
+| one stream, memory-saving, code prompt, DFlash2 | 273.7 to 279.5 | 279.6 to 290.3 |
+| 16 streams, `--context 2048`, memory-saving, DFlash2 | 991.1 to 995.5 | 1,009.1 to 1,024.9 |
+
+The first two rounds of 16 streams are slower (about 940 tok/s) while the recordings are made. Recordings take card
+memory; when there is no room for another one, tfcuda prints `resident recording refused (...)` once and runs later
+graphs launch by launch, as without the setting. A ten-minute run of 180 rounds of 16 streams had no errors, and all
+2,880 replies were byte-identical to a server without a drafter; the card stayed at or below 64.5 °C, with no
+throttling.
 
 ### Repeating the tables
 

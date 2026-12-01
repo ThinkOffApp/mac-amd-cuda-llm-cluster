@@ -115,7 +115,7 @@ Read by this library (`getenv` in `tfcuda.c`). All are off unless set; any value
 | `TFCUDA_TRACE` | Print one stderr line per cluster launch request (grid, block, cluster shape, shared memory, registers). |
 | `TFCUDA_NO_COPY_KERNEL` | Do not lend macuda's copy kernel to the driver; device-to-device copies then stay on the copy engine. For measuring the difference. |
 | `TFCUDA_NO_KEEPALIVE_KERNEL` | Do not register macuda's keep-alive kernel. |
-| `TFCUDA_GRAPH_RESIDENT` | Experimental. Together with libtinynv's `TINYNV_GRAPH_RESIDENT=1`, an executable graph made only of non-cluster kernel launches is recorded once into a chain on the card and later launches run that chain as one batch. |
+| `TFCUDA_GRAPH_RESIDENT` | Experimental. Together with libtinynv's `TINYNV_GRAPH_RESIDENT=1`, an executable graph made only of non-cluster kernel launches (and device-to-device copies, when the copy kernel carries them on the compute queue, which is the default) is recorded once into a chain on the card and later launches run that chain as one batch. When the card has no room left for a recording, tfcuda prints the reason once and stops recording for the rest of the process; graphs already recorded keep running from the card. With `TFCUDA_STATS=1` it also prints why a graph could not be recorded. |
 
 Read by macuda's libtinynv, not by this library, and relevant here: `TINYNV_SOCKET` (which TinyGPU server to use),
 `TINYNV_KEEPALIVE` (launch the registered keep-alive kernel after a synchronisation), `TINYNV_DOWNLOAD_VIA_COMPUTE`
