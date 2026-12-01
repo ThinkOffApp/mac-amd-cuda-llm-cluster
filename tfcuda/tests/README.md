@@ -20,3 +20,18 @@ out/graph_harness out/libcuda.so.1 /path/to/norms.fatbin
 
 Both end with `RESULT: PASS` or `RESULT: FAIL (n failures)`. Exit status is 0 on success, 1 on any failure, 2 when the
 library or kernel image cannot be loaded.
+
+`test_zstd_entry.c` needs no GPU. It includes `tfcuda.c` and checks that a fatbin whose sm_120 entry is a zstd frame
+flagged 0x8000 (nvcc 13.3's output for Mia v3.5's `nvfp4_experts`) unpacks to an ELF that macuda's cubin parser
+accepts, and that an uncompressed one still loads. Build it against a macuda checkout and run it on the two images:
+
+```sh
+M=<macuda>/cuda-shim; SDK=$(sh $M/build/sdk.sh)
+cc -isysroot "$SDK" -std=c11 -O1 -I$M/include -I$M/libtinynv/src -I$(brew --prefix zstd)/include \
+  -o out/test_zstd_entry tests/test_zstd_entry.c $M/build/shim/nv/libtinynv.a $M/build/shim/copy1d_cubin.o \
+  $M/build/shim/keepalive_cubin.o $(brew --prefix zstd)/lib/libzstd.a
+TINYNV_SOCKET= out/test_zstd_entry /path/to/nvfp4_experts.fatbin /path/to/inkling2_ops.fatbin
+```
+
+Each image prints `PASS` or `FAIL`; the exit status is 0 when both pass and 1 otherwise. tfcuda before this change fails the
+first image.
