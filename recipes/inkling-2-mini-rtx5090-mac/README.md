@@ -1,7 +1,8 @@
 # Recipe: Inkling 2 Mini on an RTX 5090 driven from a Mac
 
 Run Thinking Machines' Inkling 2 Mini on an NVIDIA RTX 5090 in a Thunderbolt 5 dock, served by TensorFold from
-macOS, with Mia's speed patches and incoai's DFlash2 draft model. Measured on 27 November 2026.
+macOS, with Mia's speed patches and incoai's DFlash2 draft model. First measured on 27 November 2026; updated on
+1 December 2026 to Mia's v3.5 patches (see [v3.5 on this route](#v35-on-this-route-1-december-2026)).
 
 ![Inkling 2 Mini on an RTX 5090 driven from a MacBook: 362 tok/s one stream on a coding prompt, 900 tok/s with 20 streams, 14.2k tok/s prompt reading](images/inkling-5090-mac.jpg)
 
@@ -15,7 +16,53 @@ macOS, with Mia's speed patches and incoai's DFlash2 draft model. Measured on 27
 
 Nothing of the model runs on the Mac's own GPU or CPU. The Mac drives the card; every token is computed on the 5090.
 
-## One stream: exact and memory-saving modes on three prompts
+## v3.5 on this route (1 December 2026)
+
+Mia's v3.5 adds her patches 0030 to 0050 on top of 0001 to 0028. Measured on 1 December 2026 on the same Mac, card and
+dock, both builds back to back in one session on the same tfcuda, DFlash2 drafter, greedy, 200 tokens, three timed runs
+after one warm-up. The steps below build v3.5.
+
+One stream, tok/s (all 200 tokens are the model's thinking text):
+
+| Prompt | Exact, 0001-0028 | Exact, v3.5 | Memory-saving, 0001-0028 | Memory-saving, v3.5 |
+|---|---|---|---|---|
+| prose | 213 to 215 | 229 to 230 | 201 to 208 | 200 |
+| code | 358 to 362 | 364 to 370 | 297 to 298 | 274 |
+| document reproduction | 289 to 290 | 398 to 399 | 149 to 161 | 198 |
+
+Prompt reading (prefill), tok/s, prompt cache defeated:
+
+| Prompt length | 0001-0028 | v3.5 |
+|---|---|---|
+| about 5,000 tokens, exact | 10,450 to 10,480 | 11,610 to 11,630 |
+| about 5,000 tokens, memory-saving | 14,000 to 14,070 | 17,540 to 17,550 |
+| about 19,300 tokens, memory-saving | 14,220 to 14,430 | 18,940 to 19,230 |
+| about 96,900 tokens, memory-saving | 11,440 to 11,520 | 14,790 to 14,980 |
+
+Many users at once, memory-saving mode, 8,192 context each, DFlash2, all requests sent together, three rounds, with
+`TF_INKLING2_SHARED_COSTS=0` (see [Run](#run)):
+
+| Users | 0001-0028 tok/s | v3.5 tok/s | last user's first token |
+|---|---|---|---|
+| 1 | 215 to 221 | 201 to 202 | 0.05 s |
+| 4 | 433 to 436 | 420 to 422 | 0.15 to 0.17 s |
+| 8 | 616 to 619 | 590 to 594 | 0.28 to 0.32 s |
+| 13 (most that fit at this context with the drafter) | 879 to 886 | 862 to 864 | 0.44 to 0.51 s |
+
+What that shows:
+- v3.5 is faster in exact mode on every prompt (+2% to +38%) and reads prompts faster (+11% to +33%).
+- In memory-saving mode v3.5 is slower on the code prompt (274 against 297) and slightly slower with many users.
+- Drafting stays exact: with DFlash2 the text is byte-identical to the same build without a drafter (one stream: v3.5
+  in both modes and 0001-0028 in exact mode, every prompt; 13 users: all 39 replies over three rounds). v3.5's text is
+  not identical to 0001-0028's, because its new prompt kernels add in a different order.
+- Mia's 0029 (wider prompt chunks, from her RTX PRO 6000 recipe) stays out, as in her 5090 recipe: here it changes the
+  text in memory-saving mode when the drafter is on.
+- Power, as the card's own firmware reports it (not checked against a meter): about 270 to 310 W for one stream,
+  334 to 357 W with 13 users. The card's cap is its own 575 W, which this route cannot change.
+
+All numbers and the method: [docs/measurements-2026-12-01-rtx5090-v35.md](../../docs/measurements-2026-12-01-rtx5090-v35.md).
+
+## One stream: exact and memory-saving modes on three prompts (0001-0028, 27 November)
 
 All with the DFlash2 drafter, one stream, greedy, 200 tokens, three timed runs after one warm-up. Kernels rebuilt
 with nvcc 13.3.73 and `-Dnative-fp-decode=true`. The prompts are in [`ask.py`](ask.py). Prose and code
@@ -25,8 +72,11 @@ rows include a second, clean-room build made from a fresh clone by following the
 |---|---|---|
 | prose (the eGPU question) | 211.7 to 214.7 | 199.3 to 207.4 |
 | code (parse_csv with tests) | 352.3 to 361.6 | 293.5 to 297.5 |
-| document reproduction (repeat a given text) | 386.6 to 387.7 | 164.3 to 169.5 |
+| document reproduction (repeat a given text) | 289.2 to 289.9 (see note) | 164.3 to 169.5 |
 
+- Document reproduction, exact mode: an earlier version of this page said 386.6 to 387.7. That came from our first
+  build, not the clean-room build the steps give; the clean-room build does 289 to 290 (its drafter accepts 65% of
+  the drafts on this prompt, not 81%). Re-measured 1 December 2026.
 - Exact: Mia's 16-bit settings: bf16 KV cache, the three `TF_INKLING2_*` switches below unset.
 - Memory-saving: Mia's 8-bit defaults: `--kv-cache fp8`, `TF_INKLING2_ATTN_FP8=1 TF_INKLING2_PREFILL_TC=1 TF_INKLING2_ATTN_FP8_TC=1`.
 - Naming: Mia calls these defaults "fast"; this recipe uses "memory-saving" because the smaller cache fits more streams, while single-stream generation with the drafter can be slower.
@@ -45,7 +95,7 @@ rejects more of the draft model's guesses. Drafted tokens accepted, one request 
 |---|---|---|
 | prose | 115/217 (53%) | 117/265 (44%) |
 | code | 157/241 (65%) | 147/280 (52%) |
-| document reproduction | 160/197 (81%) | 102/282 (36%) |
+| document reproduction | 160/197 (81%), first build; the clean-room build: 146/223 (65%) | 102/282 (36%) |
 
 Without a drafter on the prose prompt: 16-bit 121 tok/s, 8-bit attention alone 132, 8-bit cache alone 116. Mia's
 own notes state about +22% for 8-bit attention at one stream on her card; we measured about +9% here.
@@ -75,13 +125,27 @@ Exact mode settings, no drafter unless stated, 200 tokens per stream, three roun
 `TENSORFOLD_MEMORY_PRESSURE=0`. Server flags `--context 2048 --parallel N`; for 20 streams also `--kv-cache fp8` and
 `TF_INKLING2_ATTN_FP8=1`.
 
-| Streams | Total tok/s |
-|---|---|
-| 1 | 115 to 122 |
-| 8 | 516 to 565 |
-| 8, with DFlash2 | 523 to 619 |
-| 11 (most that fit at 16-bit) | 667 to 692 |
-| 20, 8-bit cache and attention (most that fit) | 891 to 909 |
+| Streams | Total tok/s, 27 Nov | 1 Dec, 0001-0028 | 1 Dec, v3.5 |
+|---|---|---|---|
+| 1 | 115 to 122 | 121 | 120 |
+| 8 | 516 to 565 | 548 to 578 | 524 to 560 |
+| 8, with DFlash2 | 523 to 619 | 629 to 634 | 620 to 624 |
+| 11 (most that fit at 16-bit) | 667 to 692 | 686 to 690 | 635 to 693 |
+| 20, 8-bit cache and attention (most that fit) | 891 to 909 | 896 | 848 to 937 |
+
+The 1 December columns also have `TF_INKLING2_SHARED_COSTS=0` (see [Run](#run)). The rows without a drafter run
+without `TENSORFOLD_MEMORY_RESERVE_GIB=3`, which only the drafter needs; with it, 11 streams do not fit.
+
+With the drafter, the most streams at this context is 16 (the drafter's 3 GiB reserve leaves room for 16, not 20), and
+16 streams with DFlash2 are faster than 20 without it: 16 streams, `--context 2048`, memory-saving cache and attention
+(`--kv-cache fp8`, `TF_INKLING2_ATTN_FP8=1`), `TF_INKLING2_SHARED_COSTS=0`, three rounds, total tok/s:
+
+| 16 streams | 0001-0028 | v3.5 |
+|---|---|---|
+| without a drafter | 793 to 863 | 750 to 836 |
+| with DFlash2 | 956 to 963 | 995 to 999 |
+
+All 48 drafted replies were byte-identical to the same server without a drafter, on both builds.
 
 TensorFold watches macOS memory pressure and, when macOS reports pressure, runs one stream at a time; for a
 throughput test we set `TENSORFOLD_MEMORY_PRESSURE=0`.
@@ -119,8 +183,10 @@ throughput test we set `TENSORFOLD_MEMORY_PRESSURE=0`.
      git apply "$p" && git add -A && git commit -q -m "$(basename "$p")" || { echo "failed: $p"; break; }
    done
    ```
-   That applies `patches/0001` to `0028` in order (tested with Mia's repository at commit `86f1d69`). Patch 0016
-   prints a harmless warning about a blank line at the end of a file. `git commit` needs a git name and email set.
+   That applies all of Mia's patches in order: `0001` to `0028` and v3.5's `0030` to `0050` (her 5090 recipe has no
+   `0029`). Tested with Mia's repository at commit `0a0bdcf3`; for the 27 November numbers it was `86f1d69`, which
+   stops at `0028`. Patch 0016 prints a harmless warning about a blank line at the end of a file. `git commit` needs
+   a git name and email set.
 
 3. **Three small changes for macOS**, in the patched tree:
    ```
@@ -144,7 +210,8 @@ throughput test we set `TENSORFOLD_MEMORY_PRESSURE=0`.
    ```
    `<zig-0.17.0-for-linux>` is the unpacked Zig folder, the one that holds the `zig` binary. Create `out-fatbins`
    first: otherwise Docker creates it owned by root and the build, running as you, cannot write into it.
-   The images land in `out-fatbins/fatbin/`: 140 `.fatbin` files, about 47 MB. Copy that folder's `.fatbin` files
+   The images land in `out-fatbins/fatbin/`: 141 `.fatbin` files with v3.5, about 50 MB (140 and 47 MB with 0001 to
+   0028). Copy that folder's `.fatbin` files
    to the Mac. nvcc 13.2 or later is required: with an older nvcc or without
    `-Dnative-fp-decode=true`, the 8-bit prefill switch stops the card.
 
@@ -173,6 +240,12 @@ DYLD_LIBRARY_PATH=<tfcuda>/out TENSORFOLD_DEVICE_CHECK=0 TENSORFOLD_MEMORY_RESER
 ```
 Memory-saving mode: the same command with `--kv-cache fp8` added, and `TF_INKLING2_ATTN_FP8=1 TF_INKLING2_PREFILL_TC=1
 TF_INKLING2_ATTN_FP8_TC=1` in front of it.
+
+With more than one user, also put `TF_INKLING2_SHARED_COSTS=0` in front. TensorFold otherwise decides how much to draft
+for several users from a cost table timed on a DGX Spark; on the 5090 that table makes not drafting look free, and after
+a burst or two the server stops drafting (it tries again only about once every 256 rounds). With 13 users this costs
+15 to 25% (0001-0028: 713 to 753 tok/s instead of 879 to 886; v3.5 drops to 661 instead of 862). The setting changes how much is drafted, not the
+text: all 39 replies in our 13-user test were byte-identical to a server without a drafter.
 
 - `TENSORFOLD_DEVICE_CHECK=0`: TensorFold's device check looks at the Mac's own GPU, not the card.
 - `TENSORFOLD_MEMORY_RESERVE_GIB=3`: without it the first drafted request ran out of card memory.
@@ -207,13 +280,19 @@ prints the total tok/s.
 ## Known limits
 
 - No thread-block cluster launch on this route (step 3, third change).
-- TensorFold's full kernel contract has not completed on this route; a filtered part passed.
+- TensorFold's full kernel contract has not completed on this route. On 1 December every check it could run passed
+  (3,857, none wrong), but its overall result is a FAIL with no summary: 38 checks of kernels that need thread-block
+  clusters or cooperative launch are refused by name, 12 are findings the contract itself marks as known, 2 are notes
+  on how two tests are declared, 8 planted controls could not run, and it stops at a timing step the driver does not
+  support yet. It does not cover Mia's patches.
 - Tested on one MacBook Pro M5 Max (macOS 27), one RTX 5090, one dock, on one day.
 - Sleep and unplugging the dock while serving are untested.
 
 ## Credits
 
-- Mia, [@MiaAI-Lab](https://github.com/MiaAI-Lab): the 28 TensorFold patches that give the speed.
+- Mia, [@MiaAI-Lab](https://github.com/MiaAI-Lab): the TensorFold patches that give the speed (0001 to 0028, and v3.5's
+  0030 to 0050).
+- professorpalmer: v3.5's patch 0050 (stray tool calls on requests with no tools).
 - Inco AI, [@incoai](https://github.com/incoai): the DFlash2 draft model.
 - Ash Hart, [@ashhart](https://github.com/ashhart): [TensorFold](https://github.com/ashhart/TensorFold).
 - Jürgen Schmied, [@jschmied](https://github.com/jschmied): the TensorFold branch Mia's patches are built on.

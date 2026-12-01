@@ -45,7 +45,9 @@ Partial support inside working functions (each refused case returns `CUDA_ERROR_
 - `cuGraphLaunch` inside a stream capture (child graphs) is refused. `cuGraphExecKernelNodeSetParams_v2` refuses a
   change of function.
 - `cuModuleLoadData` / `cuModuleLoadDataEx`: an nvcc fatbin (the entry matching the card's SM, zstd-compressed
-  entries included) or a bare ELF cubin. PTX is not compiled. `cuModuleLoadDataEx` ignores its options.
+  entries included, recognised by their zstd signature as TensorFold's own reader does, since nvcc 13.3 marks them
+  0x8000 rather than 0x2000) or a bare ELF cubin. PTX is not compiled. `cuModuleLoadDataEx` ignores its options.
+  Every refused image says why on stderr.
 - `cuStreamCreateWithPriority`: priority ignored; `cuCtxGetStreamPriorityRange` reports 0 to 0.
 - `cuFuncSetCacheConfig` and `cuGraphUpload` are accepted and do nothing.
 - `cuOccupancyMaxActiveBlocksPerMultiprocessor` uses macuda's conservative model (registers, threads, shared memory),

@@ -284,15 +284,26 @@ static CUresult pick_image(const unsigned char *img, const unsigned char **elf, 
     if (kind == 2) { if (sl < sizeof seen - 8) sl += (size_t)snprintf(seen + sl, sizeof seen - sl, " %u", sm); }
     if (kind == 2 && sm == want) {
       const unsigned char *p = e + hs;
-      if (fl & 0x2000) {
+      // Compressed when the 0x2000 flag says so OR the payload is a zstd frame (28 b5 2f fd): nvcc 13.3 writes zstd
+      // entries flagged 0x8000, not 0x2000 (Mia v3.5's nvfp4_experts.fatbin, flags 0x1108011), and TensorFold's own
+      // reader tests both (zig/build/release_paths.zig:159). Read as an ELF, such an entry was a silent INVALID_IMAGE.
+      const int zstd = ps >= 4 && p[0] == 0x28 && p[1] == 0xb5 && p[2] == 0x2f && p[3] == 0xfd;
+      if ((fl & 0x2000) && !zstd && memcmp(p, "\x7f" "ELF", 4)) {
+        fprintf(stderr, "[tfcuda] compressed fatbin entry (flags %#llx) is not zstd; this build inflates only zstd\n", (unsigned long long)fl);
+        return CU_INVALID_IMAGE;
+      }
+      if (zstd) {
         unsigned long long cap = ZSTD_getFrameContentSize(p, (size_t)ps);
         if (cap == ZSTD_CONTENTSIZE_ERROR || cap == ZSTD_CONTENTSIZE_UNKNOWN || cap > (1ull << 31)) { fprintf(stderr, "[tfcuda] compressed fatbin entry: unreadable zstd frame size\n"); return CU_INVALID_IMAGE; }
+        // the entry's size is padded: decompress the frame alone, or zstd reads the zero padding as a broken next frame
+        size_t frame = ZSTD_findFrameCompressedSize(p, (size_t)ps);
+        if (ZSTD_isError(frame) || frame > ps) { fprintf(stderr, "[tfcuda] compressed fatbin entry: zstd frame does not end inside the entry\n"); return CU_INVALID_IMAGE; }
         void *buf = malloc((size_t)cap); if (!buf) return CU_OOM;
-        size_t got = ZSTD_decompress(buf, (size_t)cap, p, (size_t)ps);
-        if (ZSTD_isError(got) || got != cap || memcmp(buf, "\x7f" "ELF", 4)) { free(buf); fprintf(stderr, "[tfcuda] compressed fatbin entry did not inflate to an ELF\n"); return CU_INVALID_IMAGE; }
+        size_t got = ZSTD_decompress(buf, (size_t)cap, p, frame);
+        if (ZSTD_isError(got) || got != cap || memcmp(buf, "\x7f" "ELF", 4)) { fprintf(stderr, "[tfcuda] compressed fatbin entry did not inflate to an ELF (%s, %zu of %llu bytes)\n", ZSTD_isError(got) ? ZSTD_getErrorName(got) : "ok", ZSTD_isError(got) ? 0 : got, cap); free(buf); return CU_INVALID_IMAGE; }
         *owned = buf; *elf = buf; *len = got; return CU_OK;
       }
-      if (memcmp(p, "\x7f" "ELF", 4)) return CU_INVALID_IMAGE;
+      if (memcmp(p, "\x7f" "ELF", 4)) { fprintf(stderr, "[tfcuda] fatbin entry for sm_%u is neither an ELF nor a zstd frame (flags %#llx)\n", want, (unsigned long long)fl); return CU_INVALID_IMAGE; }
       *elf = p; *len = (size_t)ps; return CU_OK;
     }
     off += hs + ps;
