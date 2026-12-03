@@ -1,0 +1,12 @@
+{"at": "2026-12-01T01:12:09Z", "cached_tokens": 14, "first_token_s": 0.288, "label": "v35-fast-prefill", "prefill_tok_s": 17544.9, "prompt_tokens": 5046, "run": 1, "target": 5246}
+{"at": "2026-12-01T01:12:09Z", "cached_tokens": 14, "first_token_s": 0.288, "label": "v35-fast-prefill", "prefill_tok_s": 17542.7, "prompt_tokens": 5047, "run": 2, "target": 5246}
+{"at": "2026-12-01T01:12:09Z", "cached_tokens": 14, "first_token_s": 0.288, "label": "v35-fast-prefill", "prefill_tok_s": 17550.3, "prompt_tokens": 5053, "run": 3, "target": 5246}
+{"at": "2026-12-01T01:12:11Z", "cached_tokens": 14, "first_token_s": 1.02, "label": "v35-fast-prefill", "prefill_tok_s": 18941.3, "prompt_tokens": 19326, "run": 1, "target": 20046}
+{"at": "2026-12-01T01:12:12Z", "cached_tokens": 14, "first_token_s": 1.02, "label": "v35-fast-prefill", "prefill_tok_s": 18942.7, "prompt_tokens": 19325, "run": 2, "target": 20046}
+{"at": "2026-12-01T01:12:13Z", "cached_tokens": 14, "first_token_s": 1.005, "label": "v35-fast-prefill", "prefill_tok_s": 19231.1, "prompt_tokens": 19325, "run": 3, "target": 20046}
+{"at": "2026-12-01T01:12:20Z", "cached_tokens": 14, "first_token_s": 6.551, "label": "v35-fast-prefill", "prefill_tok_s": 14793.9, "prompt_tokens": 96911, "run": 1, "target": 100046}
+{"at": "2026-12-01T01:12:27Z", "cached_tokens": 14, "first_token_s": 6.471, "label": "v35-fast-prefill", "prefill_tok_s": 14975.6, "prompt_tokens": 96911, "run": 2, "target": 100046}
+{"at": "2026-12-01T01:12:33Z", "cached_tokens": 14, "first_token_s": 6.487, "label": "v35-fast-prefill", "prefill_tok_s": 14938.9, "prompt_tokens": 96914, "run": 3, "target": 100046}
+{"at": "2026-12-01T01:14:29Z", "cached_tokens": 14, "first_token_s": 0.434, "label": "v35-exact-prefill", "prefill_tok_s": 11625.2, "prompt_tokens": 5046, "run": 1, "target": 5246}
+{"at": "2026-12-01T01:14:30Z", "cached_tokens": 14, "first_token_s": 0.434, "label": "v35-exact-prefill", "prefill_tok_s": 11620.2, "prompt_tokens": 5046, "run": 2, "target": 5246}
+{"at": "2026-12-01T01:14:30Z", "cached_tokens": 14, "first_token_s": 0.435, "label": "v35-exact-prefill", "prefill_tok_s": 11612.8, "prompt_tokens": 5047, "run": 3, "target": 5246}

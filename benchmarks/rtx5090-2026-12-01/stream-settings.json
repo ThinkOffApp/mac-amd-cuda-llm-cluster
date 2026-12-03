@@ -1,0 +1,97 @@
+{
+  "measured_date": "2026-12-01",
+  "method": "Read saved launchers and completed JSONL; no new run",
+  "common": {
+    "model": "thinkingmachines/Inkling-2-Mini",
+    "weights": "ModelOpt NVFP4",
+    "temperature": 0,
+    "max_tokens": 200,
+    "memory_saving": "fp8 KV + TF_INKLING2_ATTN_FP8=1"
+  },
+  "sources": [
+    "run-arm.sh",
+    "run-streams-fix.sh",
+    "run-17users.sh",
+    "run-18users.sh",
+    ".wrap3-base-fast",
+    ".wrap3-v35-fast",
+    ".wrap6-v35-exact-r24",
+    "runs/17users.out",
+    "runs/18users.out",
+    "runs/v35-c2k-18-fp8-dflash2-r18.serve.log",
+    "run-streams-2048b.sh"
+  ],
+  "rows": {
+    "base-fast-burst-sc0": {
+      "context": 8192,
+      "draft": "DFlash2",
+      "resident": false,
+      "shared_costs": "0",
+      "build": "0001-0028"
+    },
+    "v35-fast-burst-g0": {
+      "context": 8192,
+      "draft": "DFlash2",
+      "resident": false,
+      "shared_costs": "default",
+      "build": "v3.5"
+    },
+    "v35-fast-burst": {
+      "context": 8192,
+      "draft": "DFlash2",
+      "resident": false,
+      "shared_costs": "default",
+      "build": "v3.5"
+    },
+    "soak-pmres-giveup-16u": {
+      "context": 2048,
+      "draft": "DFlash2",
+      "resident": true,
+      "shared_costs": "0",
+      "build": "v3.5"
+    },
+    "v35-c2k-17-fp8-dflash2-r24": {
+      "context": 2048,
+      "draft": "DFlash2",
+      "resident": false,
+      "shared_costs": "0",
+      "reserve_gib": 2.4,
+      "build": "v3.5"
+    },
+    "v35-c2k-17-fp8": {
+      "context": 2048,
+      "draft": null,
+      "resident": false,
+      "shared_costs": "0",
+      "build": "v3.5"
+    },
+    "v35-c2k-20-fp8": {
+      "context": 2048,
+      "draft": null,
+      "resident": false,
+      "shared_costs": "0",
+      "build": "v3.5"
+    }
+  },
+  "failed18": {
+    "label": "v35-c2k-18-fp8-dflash2-r18",
+    "context": 2048,
+    "reserve_gib": 1.8,
+    "exit": 134,
+    "observed": "Server exited or never started; serve log has signal6 and Segmentation fault at address0x0",
+    "successful": false
+  },
+  "source_sha256": {
+    "run-arm.sh": "dc98c8118b012868e19a6d6189bb42a7052514da6fefb15435bb530f5e8536a8",
+    "run-streams-fix.sh": "4e9311ce6417342e8cd43db38e460209702e902838dafe2fa913b08d87382613",
+    "run-17users.sh": "962ae3acf2062a6e8b3530eb70b54a3b818e037f8a6cf3bd97fbc5fd9a016f75",
+    "run-18users.sh": "1f9e51fb7dcbbbf3ea1204f29ad97ccac8cf0b9f06d061a728cc848783630a0e",
+    ".wrap3-base-fast": "c3e95f57a8d3a5c64a48e0d40b471bf8a8a1828fa6dc25b95dd6c1fd922b5b61",
+    ".wrap3-v35-fast": "15167e164f8c01318ff9ab35fcc29976b3acb26af258188c2fc4c9cffed7b832",
+    ".wrap6-v35-exact-r24": "7a8ef5ae9e82b2e4108059af6ad37b212cab49e11120d7f94ccc9c856de2c325",
+    "runs/17users.out": "604602e88acf8befa6e2394aec608e8a4fbe050367e209986a2cf0e2c479420d",
+    "runs/18users.out": "ebd481a2e58a69b7b5ad707043ddc920f6506d890ea4ae7a70cafd2dd47873e7",
+    "runs/v35-c2k-18-fp8-dflash2-r18.serve.log": "1646dd05ab239bb374b43af29d516c6e9482883eb943b3f902359c3bf1915b06",
+    "run-streams-2048b.sh": "80e83eb3e3b87a294a7df15c4d877f021d33f55330f8c008bf830426a903da93"
+  }
+}

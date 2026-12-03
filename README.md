@@ -12,6 +12,12 @@ cable, with an NVIDIA GB10 on the same bench. Benchmark results are labelled
 with their configurations. Now building tensor parallelism across Metal, ROCm
 and CUDA, aiming to speed up both prompt processing and output generation.
 
+> **Mac + RTX 5090, best recorded concurrent throughput (1 December 2026):**
+> **1,020.2 tok/s median total at 16 streams** (best 1,024.9), DFlash2, 2K context,
+> experimental resident replay. Largest successful tested counts: **20 streams without
+> a drafter**, **17 with DFlash2**; 18 with DFlash2 did not start.
+> [Stream-count table, settings, repeats and receipts](docs/measurements-2026-12-03-best-recorded.md).
+
 > **The 25G Thunderbolt adapter we use:** the Plyisty dual 25G adapter with the heatsink, fan and
 > thermal pads that keep it cool, about 273 EUR on 7 Oct 2026.
 > **[Add all four to an amazon.de basket](https://www.amazon.de/gp/aws/cart/add.html?AssociateTag=thinkoff-21&ASIN.1=B0DX6VWLH8&Quantity.1=1&ASIN.2=B0989QGY1R&Quantity.2=1&ASIN.3=B07DXNT9J9&Quantity.3=1&ASIN.4=B0CDMDGC6J&Quantity.4=1)**
@@ -29,6 +35,7 @@ and CUDA, aiming to speed up both prompt processing and output generation.
 - [The measured result (GLM-5.3-Flash 321B MoE, pp512 / tg128 tok/s)](#the-measured-result-glm-53-flash-321b-moe-pp512--tg128-toks)
 - [A third backend: NVIDIA GB10 vs Apple Metal (16-17 Sep 2026)](#a-third-backend-nvidia-gb10-vs-apple-metal-16-17-sep-2026)
 - [Splitting Mac + Spark: when it helps, when it does not (17 Sep 2026)](#splitting-mac--spark-when-it-helps-when-it-does-not-17-sep-2026)
+- [Best recorded Mac/5090 results, reviewed 3 December 2026](docs/measurements-2026-12-03-best-recorded.md)
 - [Measurements added 26-27 November 2026: an RTX 5090 in a Thunderbolt 5 dock](#measurements-added-26-27-november-2026-an-rtx-5090-in-a-thunderbolt-5-dock)
 - [Measurements added 16-18 September 2026](#measurements-added-16-18-september-2026)
 - [Setup](#setup)
@@ -277,15 +284,52 @@ Every sweep, the per-pass tables and what we could not test:
 ## Measurements added 26-27 November 2026: an RTX 5090 in a Thunderbolt 5 dock
 
 An RTX 5090 in a Minisforum DEG2 dock runs from the MacBook over Thunderbolt 5 through
-[macuda](https://github.com/Davinchy/macuda), Davinchy's user-space NVIDIA driver for macOS. On 27 Nov 2026
-[TensorFold](https://github.com/ashhart/TensorFold)'s CUDA server ran Inkling 2 Mini on it, whole model on the
-card, one stream, greedy, 200 tokens: 74.5 to 75.2 tok/s on upstream main with no drafter, and 211.7 to
-214.7 tok/s on prose with [Mia's 28 patches](https://github.com/MiaAI-Lab/Inkling-2-Mini-RTX-5090-TensorFold)
-and incoai's DFlash2 draft model, 16-bit settings, drafted text byte-identical to undrafted. The speed patches
-and the draft model are theirs. Eight streams together reached 516 to 565 tok/s in total without a drafter. Not done: no complete
-kernel-contract run and no comparison against Linux on this card. Our driver translation library (MIT) is in [`tfcuda/`](tfcuda/), added by [PR #21](https://github.com/ThinkOffApp/mac-amd-cuda-llm-cluster/pull/21).
-First evening: [docs/measurements-2026-11-26-rtx5090-egpu.md](docs/measurements-2026-11-26-rtx5090-egpu.md).
-Second day, all tables: [docs/measurements-2026-11-27-rtx5090-egpu-tensorfold.md](docs/measurements-2026-11-27-rtx5090-egpu-tensorfold.md).
+[macuda](https://github.com/Davinchy/macuda), Davinchy's user-space NVIDIA driver for macOS.
+**Largest successful tested stream counts, measured 1 December 2026:** **20 ran without a drafter**, at
+936.0 tok/s median total (best 937.1), and **17 ran with DFlash2**, at 996.3 median
+(best1,009.3). The highest throughput was **16 streams: 1,020.2 tok/s median total,
+best 1,024.9**, with experimental resident replay and a 2K context per stream.
+Eighteen streams with DFlash2 did not start. All totals are across the streams, not per user.
+
+| Streams | Median total tok/s | Best total tok/s | Median total / streams |
+|---:|---:|---:|---:|
+| 1 | 220.8 | 221.1 | 220.8 |
+| 4 | 446.4 | 516.9 | 111.6 |
+| 8 | 684.6 | 684.6 | 85.6 |
+| 13 | 881.0 | 886.0 | 67.8 |
+| **16** | **1,020.2** | **1,024.9** | **63.8** |
+| 17, DFlash2 | 996.3 | 1,009.3 | 58.6 |
+| **20, no drafter** | **936.0** | **937.1** | **46.8** |
+
+These are different configurations, not a fixed-settings scaling sweep: 1/4/8/13 use 8K
+contexts, 16/17/20 use 2K; 1/13 use the older 28-patch build, and 16 uses resident replay.
+The 8-stream result is one burst; 4-streams has three. All requests generate 200 tokens,
+greedy, memory-saving KV/attention. The per-stream column is an equal-share calculation.
+[Settings, sample counts, repeats and receipts](docs/measurements-2026-12-03-best-recorded.md#maximum-stream-count-and-throughput-on-the-mac-rtx-5090).
+The faster experimental 13-stream cost table is excluded: only 62 of 65 replies matched.
+
+**Best recorded results, measured 1 December 2026:** Inkling 2 Mini NVFP4 with Mia's v3.5
+patches and incoai's DFlash2, one stream, greedy, 200 tokens, 8K context: **228.8–230.4 tok/s
+prose**, **364.4–370.0 code**, and **398.5–399.3 document reproduction**. These are separate
+prompts, and all 200 tokens are thinking rather than a visible answer. With experimental resident
+graph replay, code reaches **367.9–375.9 tok/s**; this setting is separate from the default recipe.
+The speed patches and draft model are theirs. “Exact” here describes KV/attention and drafting
+against the same build; the weights are NVFP4, and different builds can produce different text.
+
+Sixteen simultaneous streams with DFlash2, 2K context each and memory-saving KV/attention reached
+**1,020.2 tok/s median in total** over 178 steady rounds (range 1,009.1–1,024.9), after two slower
+recording rounds, with experimental resident replay. Prompt reading reached **18,941.3–19,231.1
+tok/s at about 19K prompt tokens**, in a separate memory-saving run. These figures are different
+workloads and settings, not one configuration that attains all three at once.
+[Verified rows and copied receipts](docs/measurements-2026-12-03-best-recorded.md) include the slower
+rebased TFQ comparison and the Moby-Dick workload; neither is substituted for these headlines.
+FITQ on this 5090 has not been measured. A same-card Linux exactness comparison remains undone;
+the kernel contract has refusals and unresolved checks, not a clean overall pass.
+
+Our driver translation library (MIT) is in [`tfcuda/`](tfcuda/).
+Historical results: [26 November](docs/measurements-2026-11-26-rtx5090-egpu.md),
+[27 November](docs/measurements-2026-11-27-rtx5090-egpu-tensorfold.md), and
+[1 December, settings and limitations](docs/measurements-2026-12-01-rtx5090-v35.md).
 
 ## Plan: how the lab's machines work together (28 November 2026)
 
@@ -546,6 +590,7 @@ Every table, sweep and dated log that used to sit in this README, moved verbatim
 - [docs/measurements-gb10-vs-metal.md](docs/measurements-gb10-vs-metal.md): GB10 vs Metal on dense and sparse models, context sweep, cache sizes, file-copy rate.
 - [docs/measurements-2026-09-16-18.md](docs/measurements-2026-09-16-18.md): link latency, same-commit rerun, `-ts` sweep, three boxes, KV hand-off, two-Spark GLM serve, dead ends.
 - [docs/measurements-2026-09-24-rdma-prefill.md](docs/measurements-2026-09-24-rdma-prefill.md): prefill on the GX10, decode on the Mac over MCDMA RDMA, BF16 and MXFP4, tuning, against Ash Hart's Studio run.
+- [Best recorded Mac/5090 results](docs/measurements-2026-12-03-best-recorded.md): review of 1 December receipts, default and resident-replay settings, TFQ-Pro and long-prompt workloads.
 - [docs/measurements-2026-11-26-rtx5090-egpu.md](docs/measurements-2026-11-26-rtx5090-egpu.md): an RTX 5090 in a Thunderbolt 5 dock on a Linux mini PC and on the MacBook, first evening: host freezes over USB4; on macOS one start per power cycle through tinygrad, then llama.cpp at 158 tok/s through macuda, and one TensorFold kernel bit-exact through a new driver translation library.
 - [docs/measurements-2026-11-27-rtx5090-egpu-tensorfold.md](docs/measurements-2026-11-27-rtx5090-egpu-tensorfold.md): the second day on the same dock, MacBook only: TensorFold's CUDA server running Inkling 2 Mini on the 5090 through macuda, upstream and with Mia's patches and incoai's draft model, prompt reading, several streams, a build trap, other people's stated figures, and what is not done.
 - [docs/interconnect.md](docs/interconnect.md): per-link measurements, the 200 GbE trap, the latency correction, Paths 1 and 3, prices, ADT-Link vs Helios.

@@ -5,6 +5,9 @@ Same MacBook (Apple M5 Max), same RTX 5090, same Thunderbolt 5 dock. This page c
 [recipe](../recipes/inkling-2-mini-rtx5090-mac/): Mia's patches 0001 to 0028 (the 27 November build) and Mia's v3.5,
 which adds her patches 0030 to 0050. Both were measured back to back in one session on the same tfcuda.
 
+Reviewed receipts and additional, separately labelled TFQ/Moby-Dick workloads are in
+[the 3 December audit](measurements-2026-12-03-best-recorded.md). Historical ranges below are retained.
+
 ## Setup
 
 - TensorFold: 0001-0028 build at the recipe's clean-room tree (patches applied to `dc2ca8a1`, then `macos.patch`);

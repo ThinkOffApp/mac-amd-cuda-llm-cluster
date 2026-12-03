@@ -1,0 +1,43 @@
+[
+  {
+    "comparison": "Moby64K exact256",
+    "equal": true,
+    "sha256": "6ee731608fe1cd86fc0de0127234a2b4f1f03d837f6e6b9a7773a67261576aed"
+  },
+  {
+    "comparison": "Moby64K fast256",
+    "equal": true,
+    "sha256": "9736c22519cecc70b78516508dbc38bf247a6454a1b2d0a8d2bb59ae85d00fb7"
+  },
+  {
+    "comparison": "NVFP4 vs TFQ-Pro prose",
+    "equal": false,
+    "nvfp4_sha256": "6680e0b1e4f8fca4a371afc8acd5cb33943679810d4a3f8147406605acb14cdc",
+    "tfqpro_sha256": "b63f4e3acce35256aab7ae8689719c74c4b745d0d0df2c78a534e50cbb1833ef"
+  },
+  {
+    "comparison": "NVFP4 vs TFQ-Pro code",
+    "equal": false,
+    "nvfp4_sha256": "a5464a3c4d120033916fc2b6833e91d8fa351151e40db6039fe833331ba267da",
+    "tfqpro_sha256": "47f13b5cc37ab7d5cc4dd3a15074e0584ab74d11bddc64d3c2e8c312918c91e9"
+  },
+  {
+    "comparison": "NVFP4 vs TFQ-Pro copy",
+    "equal": false,
+    "nvfp4_sha256": "8c39ebb2187065424b23c0928a650f6d40f38c8c1edc52bdb88a19cd41cde21c",
+    "tfqpro_sha256": "201dac6949270a17e2a80d03ccccf9f5bff5d6a3e532fb34005920e8add24a92"
+  },
+  {
+    "comparison": "Moby128K full1724",
+    "equal": true,
+    "sha256": "5bc25d610c075f974ee29d74ebb279920393dd69a0d2a453e37c5d6e14f9e2ec"
+  },
+  {
+    "comparison": "13streams experimental5090costs vs undrafted reference",
+    "matching_recorded_text_hashes": 62,
+    "total": 65,
+    "reference_label": "v35-x13-nodraft",
+    "candidate_label": "v35sc-fast-burst13-sc5090",
+    "hash_scope": "16hex stored text hashes; not full token/logit equality"
+  }
+]

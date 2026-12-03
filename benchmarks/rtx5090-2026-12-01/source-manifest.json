@@ -1,0 +1,34 @@
+[
+  {
+    "file": "single.jsonl",
+    "rows": 60,
+    "source": "recipe-v35/runs/single.jsonl",
+    "original_sha256": "506ef496bdf391f3d5040470f883be9dc228b027dfdab2d81fe9b2261e156fd2",
+    "published_sha256": "d6c368271a700ba9d5ce30778087f891b3f240aed46db588d29b126863d9a9c4",
+    "extraction": "Complete JSON objects for named arms; no fields altered"
+  },
+  {
+    "file": "prefill.jsonl",
+    "rows": 12,
+    "source": "recipe-v35/runs/prefill.jsonl",
+    "original_sha256": "a31086c1ed59e5b77bdf7a34a1ed443c6b8c8069ed71e9e97f85d1c36ed973a9",
+    "published_sha256": "46d7aa931502526f580b64930826bfe261f6955e5c4cf4f3126b4283ed37a650",
+    "extraction": "Complete JSON objects for named arms; no fields altered"
+  },
+  {
+    "file": "burst.jsonl",
+    "rows": 223,
+    "source": "recipe-v35/runs/burst.jsonl",
+    "original_sha256": "58b425ea5bf42b9e7c68edb73446642279f8d531e357906d626fc08e061f9ab4",
+    "published_sha256": "96fd351f8dd7ccaf0dc1258cfaa59ab91e075ff10794bbbb2fcf6f0d6ba7986f",
+    "extraction": "Complete JSON objects for named arms; no fields altered"
+  },
+  {
+    "file": "moby.jsonl",
+    "rows": 19,
+    "source": "recipe-v35/runs/moby.jsonl",
+    "original_sha256": "43a12e79ba53d2cb6b97b68ea5cd376e62b800be557009e272885745a0ba0402",
+    "published_sha256": "5b9f1217bb3d90bd913ccb4b36fffe4c89f7fa7d0bd56f06738e4914569a3366",
+    "extraction": "Complete JSON objects for named arms; no fields altered"
+  }
+]
