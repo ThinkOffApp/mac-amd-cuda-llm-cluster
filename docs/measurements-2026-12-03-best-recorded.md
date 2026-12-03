@@ -28,7 +28,7 @@ including slow repeats, are in [burst.jsonl](../benchmarks/rtx5090-2026-12-01/bu
 |---:|---:|---:|---:|---:|---|
 | 1 | 220.8 | 221.1 | 220.8 | 3 | 8K, patches 0001–0028, DFlash2, memory-saving, shared costs off |
 | 4 | 446.4 | 516.9 | 111.6 | 3 | 8K, v3.5, DFlash2, memory-saving, default shared costs |
-| 8 | 684.6 | 684.6 | 85.6 | 1 | 8K, v3.5, DFlash2, memory-saving, default shared costs; one burst only |
+| 8 | 622.2 | 681.1 repeated arm; 684.6 separate single burst | 77.8 | 3 +1 separate | 8K, v3.5, DFlash2, memory-saving, default shared costs |
 | 13 | 881.0 | 886.0 | 67.8 | 3 | 8K, patches 0001–0028, DFlash2, memory-saving, shared costs off |
 | **16** | **1,020.2** | **1,024.9** | **63.8** | 178 steady +2 recording | 2K, v3.5, DFlash2, memory-saving, experimental resident replay, shared costs off |
 | 17 | 996.3 | 1,009.3 | 58.6 | 3 | 2K, v3.5, DFlash2, memory-saving, 2.4GiB reserve, no resident replay, shared costs off |
@@ -36,14 +36,14 @@ including slow repeats, are in [burst.jsonl](../benchmarks/rtx5090-2026-12-01/bu
 | **20** | **936.0** | **937.1** | **46.8** | 3 | 2K, v3.5, no drafter, memory-saving, no draft reserve, no resident replay |
 
 Default shared costs can cause drafting to turn itself off across repeated bursts on this
-card; the 4-stream peak is well above its median, and the 8-stream peak has no repeated
-burst at those exact settings. They are observations, not stable-service guarantees.
+card; the 4-stream peak is well above its median, and the 8-stream median uses the three-run `v35-fast-burst-g0` arm (best 681.1);
+the separate `v35-fast-burst` arm reached 684.6 once. They are observations, not stable-service guarantees.
 The 13-stream experimental 5090-specific cost table reached median 884.9 / best 896.1 tok/s,
 but **only 62 of 65 replies matched** its undrafted reference; it is excluded from the table's
 exact-result choices. It must not be silently substituted for the shared-costs-off row.
 
 Receipt labels, in table order: `base-fast-burst-sc0`(1), `v35-fast-burst-g0`(4),
-`v35-fast-burst`(8), `base-fast-burst-sc0`(13), `soak-pmres-giveup-16u`(16),
+`v35-fast-burst-g0`(8 median) / `v35-fast-burst`(8 single peak), `base-fast-burst-sc0`(13), `soak-pmres-giveup-16u`(16),
 `v35-c2k-17-fp8-dflash2-r24`, `v35-c2k-17-fp8`, `v35-c2k-20-fp8`.
 Context/flags are checked against saved launchers; [settings and failure evidence](../benchmarks/rtx5090-2026-12-01/stream-settings.json)
 records the source files and observed startup failure. The 16-stream median is 178 steady

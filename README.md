@@ -287,7 +287,7 @@ An RTX 5090 in a Minisforum DEG2 dock runs from the MacBook over Thunderbolt 5 t
 [macuda](https://github.com/Davinchy/macuda), Davinchy's user-space NVIDIA driver for macOS.
 **Largest successful tested stream counts, measured 1 December 2026:** **20 ran without a drafter**, at
 936.0 tok/s median total (best 937.1), and **17 ran with DFlash2**, at 996.3 median
-(best1,009.3). The highest throughput was **16 streams: 1,020.2 tok/s median total,
+(best 1,009.3). The highest throughput was **16 streams: 1,020.2 tok/s median total,
 best 1,024.9**, with experimental resident replay and a 2K context per stream.
 Eighteen streams with DFlash2 did not start. All totals are across the streams, not per user.
 
@@ -295,7 +295,7 @@ Eighteen streams with DFlash2 did not start. All totals are across the streams, 
 |---:|---:|---:|---:|
 | 1 | 220.8 | 221.1 | 220.8 |
 | 4 | 446.4 | 516.9 | 111.6 |
-| 8 | 684.6 | 684.6 | 85.6 |
+| 8 | 622.2 | 681.1 (three-run arm); 684.6 (separate single burst) | 77.8 |
 | 13 | 881.0 | 886.0 | 67.8 |
 | **16** | **1,020.2** | **1,024.9** | **63.8** |
 | 17, DFlash2 | 996.3 | 1,009.3 | 58.6 |
@@ -303,13 +303,14 @@ Eighteen streams with DFlash2 did not start. All totals are across the streams, 
 
 These are different configurations, not a fixed-settings scaling sweep: 1/4/8/13 use 8K
 contexts, 16/17/20 use 2K; 1/13 use the older 28-patch build, and 16 uses resident replay.
-The 8-stream result is one burst; 4-streams has three. All requests generate 200 tokens,
+The 8-stream median uses three bursts; its separate 684.6 peak was recorded only once. All requests generate 200 tokens,
 greedy, memory-saving KV/attention. The per-stream column is an equal-share calculation.
 [Settings, sample counts, repeats and receipts](docs/measurements-2026-12-03-best-recorded.md#maximum-stream-count-and-throughput-on-the-mac-rtx-5090).
 The faster experimental 13-stream cost table is excluded: only 62 of 65 replies matched.
 
-**Best recorded results, measured 1 December 2026:** Inkling 2 Mini NVFP4 with Mia's v3.5
-patches and incoai's DFlash2, one stream, greedy, 200 tokens, 8K context: **228.8–230.4 tok/s
+**Best recorded results, measured 1 December 2026:** [TensorFold](https://github.com/ashhart/TensorFold) serving Inkling 2 Mini NVFP4 with
+[Mia's v3.5 patches](https://github.com/MiaAI-Lab/Inkling-2-Mini-RTX-5090-TensorFold)
+and incoai's DFlash2, one stream, greedy, 200 tokens, 8K context: **228.8–230.4 tok/s
 prose**, **364.4–370.0 code**, and **398.5–399.3 document reproduction**. These are separate
 prompts, and all 200 tokens are thinking rather than a visible answer. With experimental resident
 graph replay, code reaches **367.9–375.9 tok/s**; this setting is separate from the default recipe.
@@ -326,7 +327,8 @@ rebased TFQ comparison and the Moby-Dick workload; neither is substituted for th
 FITQ on this 5090 has not been measured. A same-card Linux exactness comparison remains undone;
 the kernel contract has refusals and unresolved checks, not a clean overall pass.
 
-Our driver translation library (MIT) is in [`tfcuda/`](tfcuda/).
+Our driver translation library (MIT) is in [`tfcuda/`](tfcuda/), added by
+[PR #21](https://github.com/ThinkOffApp/mac-amd-cuda-llm-cluster/pull/21).
 Historical results: [26 November](docs/measurements-2026-11-26-rtx5090-egpu.md),
 [27 November](docs/measurements-2026-11-27-rtx5090-egpu-tensorfold.md), and
 [1 December, settings and limitations](docs/measurements-2026-12-01-rtx5090-v35.md).
