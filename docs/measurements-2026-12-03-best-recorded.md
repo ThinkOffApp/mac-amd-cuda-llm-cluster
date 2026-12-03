@@ -5,6 +5,12 @@ Thunderbolt 5 dock. No new GPU run was made for this update. The older dated pag
 remain historical comparisons. A higher figure under different conditions is a new row,
 not a replacement for an older row.
 
+Thanks to Ash Hart ([@ashhart](https://github.com/ashhart)) for
+[TensorFold](https://github.com/ashhart/TensorFold) and to Mia
+([@MiaAI-Lab](https://github.com/MiaAI-Lab)) for the
+[v3.5 recipe and speed patches](https://github.com/MiaAI-Lab/Inkling-2-Mini-RTX-5090-TensorFold).
+The engine, the patches and incoai's draft model are their work, not ours.
+
 Receipts: [copied JSONL and source hashes](../benchmarks/rtx5090-2026-12-01/).
 Single-stream decode is `(completion_tokens - 1) / (last delta - first delta)`;
 prefill is prompt tokens / client time to first token. Burst throughput is total

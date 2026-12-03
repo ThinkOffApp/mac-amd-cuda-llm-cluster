@@ -314,7 +314,9 @@ and incoai's DFlash2, one stream, greedy, 200 tokens, 8K context: **228.8–230.
 prose**, **364.4–370.0 code**, and **398.5–399.3 document reproduction**. These are separate
 prompts, and all 200 tokens are thinking rather than a visible answer. With experimental resident
 graph replay, code reaches **367.9–375.9 tok/s**; this setting is separate from the default recipe.
-The speed patches and draft model are theirs. “Exact” here describes KV/attention and drafting
+Thanks to Ash Hart ([@ashhart](https://github.com/ashhart)) for TensorFold and to Mia
+([@MiaAI-Lab](https://github.com/MiaAI-Lab)) for the v3.5 recipe and speed patches. The engine, the
+patches and incoai's draft model are their work, not ours. “Exact” here describes KV/attention and drafting
 against the same build; the weights are NVFP4, and different builds can produce different text.
 
 Sixteen simultaneous streams with DFlash2, 2K context each and memory-saving KV/attention reached
